@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Feelings",
+    "description": "Adds stateful feelings with causes and an open-concern ledger to companion characters, injecting a short non-directive inner note when something is unresolved.",
+    "detail": "docs/DETAIL.md"
+  }
+}

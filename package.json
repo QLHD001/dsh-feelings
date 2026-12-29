@@ -1,0 +1,24 @@
+{
+  "name": "@local/dsh-feelings",
+  "version": "0.1.0-private",
+  "private": true,
+  "type": "module",
+  "description": "私有情绪评估与心事记忆插件：让养鱼的角色有带原因的残留情绪和心事账本。",
+  "exports": {
+    ".": "./index.js",
+    "./feelings": "./lib/feelings.js",
+    "./appraisal": "./lib/appraisal.js",
+    "./outbound-filter": "./lib/outbound-filter.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["index.js", "lib", "cordis.patch.yml", "locale", "docs", "icon.svg", "README.md"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node test/feelings.test.mjs && node test/appraisal.test.mjs && node test/outbound-filter.test.mjs && node test/plugin.test.mjs"
+  }
+}
