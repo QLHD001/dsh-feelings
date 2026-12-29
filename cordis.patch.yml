@@ -12,3 +12,7 @@
         temperature: 0.1
         maxTokens: 1200
         timeoutMs: 60000
+        persist: true
+        storageFile: default
+        useSettingsFile: true
+        settingsFile: default
