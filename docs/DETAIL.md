@@ -21,3 +21,5 @@
 - 这是情绪评估与心绪记忆，不是真的意识或临床情绪
 
 另附平台无关的 HTTP 情绪服务（`lib/service.js` + `docs/PROTOCOL.md`），让 qq-bridge/微信 bot/OpenAI 兼容代理用三个简单请求接入；DSH 插件本身仍是 Host-only，不依赖该服务。
+
+已附第一根真实外部转接头：`adapters/openai-proxy.mjs`——任何能改 OpenAI 兼容 base_url 的宿主把模型地址指到本地代理，就会自动在请求里加“此刻心里”、在回复里过滤未请求求助播报；声明限制见 `adapters/README.md`。

@@ -14,14 +14,14 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "lib", "bin", "cordis.patch.yml", "locale", "docs", "icon.svg", "README.md"],
-  "bin": { "feelings-service": "./bin/feelings-service.mjs" },
+  "files": ["index.js", "lib", "bin", "adapters", "cordis.patch.yml", "locale", "docs", "icon.svg", "README.md"],
+  "bin": { "feelings-service": "./bin/feelings-service.mjs", "feelings-openai-proxy": "./bin/feelings-openai-proxy.mjs" },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
   },
   "scripts": {
-    "test": "node test/feelings.test.mjs && node test/appraisal.test.mjs && node test/outbound-filter.test.mjs && node test/plugin.test.mjs && node test/short-run.test.mjs && node test/service.test.mjs && node test/persistence.test.mjs"
+    "test": "node test/feelings.test.mjs && node test/appraisal.test.mjs && node test/outbound-filter.test.mjs && node test/plugin.test.mjs && node test/short-run.test.mjs && node test/service.test.mjs && node test/persistence.test.mjs && node test/openai-proxy.test.mjs"
   }
 }
