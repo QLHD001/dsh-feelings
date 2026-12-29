@@ -1,6 +1,6 @@
-# 通用情绪服务协议（给 qq-bridge / 微信 bot / OpenAI 代理用）
+# 通用情绪服务协议（任何宿主）
 
-目标：情绪内核只写一次，各平台只写一个很薄的转接头。任何平台只要能发 HTTP 请求，就能让自家角色拥有“带原因的情绪和未完结的心事”。
+目标：情绪内核只写一次，各宿主只写一个很薄的转接头。这里没有任何 QQ/微信/DSH 专用逻辑；QQ 机器人、微信 bot、桌宠、网页应用、游戏 NPC、语音助手，只要能发 HTTP 请求或引用 JS 模块，就能让自家角色拥有“带原因的情绪和未完结的心事”。下面把 QQ/微信只当例子。
 
 ## 1. 抽象事件
 
@@ -66,7 +66,23 @@ node bin/feelings-service.mjs
 - `FEELINGS_LLM_BASE_URL` / `FEELINGS_LLM_MODEL` / `FEELINGS_LLM_API_KEY`：任意 OpenAI 兼容 `/chat/completions` 端点（本地 Ollama/vLLM 也能用）；不设则仅规则版
 - 代码内也可通过 `createFeelingsService({ provider: { name, ask(prompt) } })` 接任何模型，provider 只需要一个 `async ask(prompt) => text`。
 
-## 5. 各平台转接头怎么写
+## 4.5 进程内引用（JS/TS 宿主最省事）
+
+```js
+import { createFeelingsService } from '@local/dsh-feelings/service';
+const feelings = createFeelingsService({ file: './data/role-a-feelings.json' });
+
+// 收到用户消息（isOwner 可按宿主关系模型设置）：
+await feelings.ingest({ platform: 'my-app', conversationId: 'chat-42', text: userText, timestamp: Date.now() });
+// 拼给模型的系统/上下文：
+const { prompt } = feelings.context({ platform: 'my-app', conversationId: 'chat-42' });
+// 发送回复前：
+const { text } = feelings.filterOutbound({ platform: 'my-app', conversationId: 'chat-42' }, replyText);
+```
+
+任何宿主只需在自己的“收消息 / 拼上下文 / 发消息”三个钩子里调这三下；没有生成回复的宿主可只接 ingest/context/state。
+
+## 5. 具体宿主转接头示例（都只是例子）
 
 ### qq-bridge
 在它现有的这些点各加一次 HTTP 调用（约几十行）：
