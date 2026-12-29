@@ -17,7 +17,7 @@ console.log('[1] 激活时注册 section；可关闭');
 console.log('[2] 按会话消息即时推导：空→悬心→缓和');
 {
   let section;
-  apply({ systemPrompt: { section: (s) => { section = s; } } }, {});
+  apply({ systemPrompt: { section: (s) => { section = s; } } }, { allSessions: true });
   const msgs = [];
   const session = { id: 'test-session', deriveMessages: () => msgs };
   ok('空会话不注入', section.text({ session }) === '');
@@ -38,12 +38,59 @@ console.log('[2] 按会话消息即时推导：空→悬心→缓和');
 console.log('[3] 会话日志变短/清空时缓存重建，不残留旧账');
 {
   let section;
-  apply({ systemPrompt: { section: (s) => { section = s; } } }, {});
+  apply({ systemPrompt: { section: (s) => { section = s; } } }, { allSessions: true });
   const msgs = [{ role: 'user', content: '我不想活了' }];
   const session = { id: 'reset-session', deriveMessages: () => msgs };
   ok('先有悬心', section.text({ session }).includes('你心里还悬着'));
   msgs.length = 0;
   ok('清空后回到空', section.text({ session }) === '');
+}
+console.log('[4] 安全开关：默认不生效，点名会话/角色才生效');
+{
+  let section;
+  apply({ systemPrompt: { section: (s) => { section = s; } } }, { enabled: true, sessionIds: ['allowed-session'] });
+  const msgs = [{ role: 'user', content: '我不想活了' }];
+  const denied = { id: 'other-session', deriveMessages: () => msgs };
+  const allowed = { id: 'allowed-session', deriveMessages: () => msgs };
+  ok('未点名会话不注入', section.text({ session: denied }) === '');
+  ok('点名会话才注入', section.text({ session: allowed }).includes('你心里还悬着'));
+  let section2;
+  apply({ systemPrompt: { section: (s) => { section2 = s; } } }, { enabled: true });
+  ok('没点名也没 allSessions 时默认关', section2.text({ session: allowed }) === '');
+}
+console.log('[5] DSH 模型评估：规则先兜底，模型 JSON 回来后校正情绪');
+{
+  let section;
+  let calls = 0;
+  const fakeLlm = {
+    async *stream(options) {
+      calls += 1;
+      if (options.provider !== 'deepseek-official' || options.model !== 'deepseek-flash') throw new Error('wrong model route');
+      yield { type: 'text-delta', text: JSON.stringify({
+        event_type: 'criticism', is_about: 'owner', salience: 0.8, risk: { level: 'none', evidence: '' },
+        his_state_guess: { label: '有点失望', why: '他说看着办', confidence: 0.7, alternatives: ['只是随口'] },
+        self_feelings_delta: { guilt: 0.25, worry: 0.05 },
+        episode_action: 'open',
+        episode: { category: 'conflict', summary: '他好像失望了', open_question: '他到底希望我怎么做？', certainty: 0.6 },
+        value_note: '不想糊弄他',
+      }) };
+      yield { type: 'finish', reason: { kind: 'stop' } };
+    },
+  };
+  const fakeCtx = { systemPrompt: { section: (s) => { section = s; } }, get: (k) => (k === 'llm' ? fakeLlm : null) };
+  apply(fakeCtx, { allSessions: true, reasoningEffort: 'low' });
+  const msgs = [{ role: 'user', content: '你看着办吧' }];
+  const session = { id: 'llm-session', deriveMessages: () => msgs };
+  ok('规则版对普通句不注入', section.text({ session }) === '');
+  await new Promise((r) => setTimeout(r, 20));
+  ok('llm.stream 被调用一次', calls === 1);
+  const out = section.text({ session });
+  ok('模型校正后出现内疚叙事', out.includes('有点内疚'));
+  ok('仍不写数字刻度', !/0\.\d+/.test(out));
+  msgs.push({ role: 'user', content: '随便吧' });
+  section.text({ session });
+  await new Promise((r) => setTimeout(r, 20));
+  ok('每条新主人消息各触发一次评估，不重复', calls === 2);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

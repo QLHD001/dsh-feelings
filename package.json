@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-feelings",
-  "version": "0.1.0-private",
+  "version": "0.2.0-private",
   "private": true,
   "type": "module",
   "description": "私有情绪评估与心事记忆插件：让养鱼的角色有带原因的残留情绪和心事账本。",
@@ -19,6 +19,6 @@
     }
   },
   "scripts": {
-    "test": "node test/feelings.test.mjs && node test/appraisal.test.mjs && node test/outbound-filter.test.mjs && node test/plugin.test.mjs"
+    "test": "node test/feelings.test.mjs && node test/appraisal.test.mjs && node test/outbound-filter.test.mjs && node test/plugin.test.mjs && node test/short-run.test.mjs"
   }
 }

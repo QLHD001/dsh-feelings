@@ -3,3 +3,12 @@
       name: '@local/dsh-feelings'
       config:
         enabled: true
+        allSessions: false
+        sessionIds: []
+        agentPresets: []
+        provider: deepseek-official
+        model: deepseek-flash
+        reasoningEffort: low
+        temperature: 0.1
+        maxTokens: 1200
+        timeoutMs: 60000

@@ -7,7 +7,7 @@
 - `lib/feelings.js`：10 种带原因的残留情绪（worry / hurt / anger / joy / tenderness / guilt / gratitude / pride / relief / awe）、episode 心事账本、衰减/更新/叙事渲染
 - `lib/appraisal.js`：评估 prompt、严格 JSON schema、解析清洗、应用到情绪，以及可替换的 provider 接口 `createAppraiser({ name, ask(promptText, opts) })`
 - `lib/outbound-filter.js`：出口滤网（仅删未请求的求助/热线播报分句，明确求助时放行）
-- `index.js`：DSH Host 插件入口（`systemPrompt.section` 注入“此刻心里”；目前是规则版即时推导）
+- `index.js`：DSH Host 插件入口（`systemPrompt.section` 注入“此刻心里”；规则版即时兜底 + 后台 DSH `llm.stream()` 情境评估）
 
 ## 测试
 
@@ -17,8 +17,16 @@ node test/appraisal.test.mjs
 node test/outbound-filter.test.mjs
 ```
 
-## 后续（未完成）
+## 配置（`cordis.patch.yml`）
 
-1. 用本地 DSH 模型做异步评估 provider（`createAppraiser` 已有插槽）
-2. 影子双跑通过后再切掉 qq-bridge 里的重复调用
-3. 只在本机私有开发，不建远端、不公开
+- `enabled`：总开关
+- `sessionIds` / `agentPresets`：点名哪些会话或角色预设生效；**默认两个都空且 `allSessions:false`，即不碰任何会话**
+- `provider` / `model` / `reasoningEffort`：后台情境评估用的 DSH 模型路线（默认 `deepseek-official/deepseek-flash`，`low`）
+- `modelEnabled:false`：只跑规则版，不调用模型
+- `inject:false`：只记录不注入“此刻心里”
+
+## 当前限制
+
+- 模型评估是后台异步的，当前这轮提示可能先用规则版，下一轮才用模型校正结果
+- 插件状态只在当前进程内按会话推导，重启从会话消息重算；还没做独立持久账本
+- 没有 UI 面板；出口滤网仍在 qq-bridge 里，还没搬进插件
