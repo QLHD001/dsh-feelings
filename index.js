@@ -12,6 +12,7 @@ import {
   emptyFeelings, appraiseOwnerMessage, renderFeelings,
 } from './lib/feelings.js';
 import { buildAppraisalPrompt, parseAppraisalJson, applyAppraisalResult } from './lib/appraisal.js';
+import fs from 'node:fs';
 
 export const name = 'dsh-feelings';
 export const inject = ['systemPrompt'];
@@ -19,12 +20,24 @@ export const inject = ['systemPrompt'];
 // 按会话保存推导缓存；会话日志是源，缓存只是加速。重启/归档/消息变短时自动重建。
 const sessionStates = new Map();
 const MODEL_TIMEOUT_MS = 60_000;
+function dbg(config, msg) {
+  if (!config?.debugLog) return;
+  try { fs.appendFileSync(config.debugLog, new Date().toISOString() + ' ' + msg + '\n', 'utf8'); } catch {}
+}
 
 function textOf(message) {
   const content = message?.content ?? message?.message?.content;
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   return content.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('');
+}
+
+function isOwnerTextMessage(message) {
+  if (!message || message.role !== 'user') return false;
+  // DSH 会把系统注入的提醒也作为 role:user 消息放在表层；它们不是主人说的话，不能拿去评估/计情绪。
+  if (message.source && typeof message.source === 'object' && message.source.kind && message.source.kind !== 'user') return false;
+  const t = textOf(message).trim();
+  return !!t && !/^<system-reminder>/i.test(t);
 }
 
 function isAllowed(session, config = {}) {
@@ -75,11 +88,12 @@ async function askDshModel(llm, config, promptText, sessionId) {
   await Promise.race([consume, timer]);
   if (failure) throw new Error(`model stream finish: ${failure.kind}`);
   if (!text.trim()) throw new Error('empty model appraisal output');
+  dbg(config, `model raw len=${text.length} head=${text.slice(0, 100).replace(/\n/g, ' ')}`);
   return text;
 }
 
 function snapshotMessages(messages) {
-  return (messages || []).filter((m) => m && (m.role === 'user' || m.role === 'assistant')).slice(-24).map((m) => ({
+  return (messages || []).filter((m) => m && (m.role === 'assistant' || isOwnerTextMessage(m))).slice(-24).map((m) => ({
     isSelf: m.role === 'assistant',
     time: Number(m.time) || undefined,
     plain: textOf(m),
@@ -90,17 +104,19 @@ function scheduleModelAppraisal({ llm, config, sessionId, entry, userText, messa
   if (!llm || config.modelEnabled === false) return;
   let prompt;
   try { prompt = buildAppraisalPrompt({ messages: snapshotMessages(messages), feelings: entry.state, now: Date.now() }); } catch { return; }
+  dbg(config, `model ask start user=${String(userText || '').slice(0, 30)} provider=${config.provider || 'deepseek-official'} model=${config.model || 'deepseek-flash'}`);
   Promise.resolve()
     .then(() => askDshModel(llm, config, prompt, sessionId))
     .then((raw) => {
       const parsed = parseAppraisalJson(raw);
-      if (!parsed) return;
+      if (!parsed) { dbg(config, `model json invalid raw=${String(raw || '').slice(0, 180).replace(/\n/g, ' ')}`); return; }
       const cur = sessionStates.get(sessionId);
       if (!cur || cur.generation !== generation) return;
       const out = applyAppraisalResult(cur.state, parsed, { now: Date.now(), cause: String(userText || '').slice(0, 48) });
+      dbg(config, `model parsed type=${parsed.event_type} apply=${out.changed} worry=${out.state.feelings?.worry?.v?.toFixed?.(2)} hurt=${out.state.feelings?.hurt?.v?.toFixed?.(2)} anger=${out.state.feelings?.anger?.v?.toFixed?.(2)}`);
       if (out.changed) cur.state = out.state;
     })
-    .catch(() => { /* 模型失败/超时/坏 JSON：继续用规则版，不打断对话 */ });
+    .catch((e) => { dbg(config, `model error=${e?.message || e}`); /* 模型失败/超时/坏 JSON：继续用规则版，不打断对话 */ });
 }
 
 function stateOfSession(session, now, { llm = null, config = {} } = {}) {
@@ -117,9 +133,8 @@ function stateOfSession(session, now, { llm = null, config = {} } = {}) {
   const newlyFolded = [];
   for (let i = entry.folded; i < messages.length; i += 1) {
     const m = messages[i];
-    if (!m || m.role !== 'user') continue;
+    if (!isOwnerTextMessage(m)) continue;
     const t = textOf(m).trim();
-    if (!t) continue;
     try { entry.state = appraiseOwnerMessage(entry.state, t, Number(m.time) || now).state; newlyFolded.push(t); } catch { /* 单条坏了不影响整段 */ }
   }
   entry.folded = messages.length;
@@ -130,6 +145,7 @@ function stateOfSession(session, now, { llm = null, config = {} } = {}) {
 }
 
 export function apply(ctx, config = {}) {
+  dbg(config, `apply called enabled=${config?.enabled} sessionIds=${JSON.stringify(config?.sessionIds || [])} allSessions=${config?.allSessions} hasLlm=${!!getLlm(ctx)}`);
   if (config?.enabled === false || config?.inject === false) return;
   const section = {
     name: 'dsh-feelings',
@@ -138,11 +154,15 @@ export function apply(ctx, config = {}) {
     text: (context = {}) => {
       try {
         // 只处理被点名的会话/角色；默认完全不碰任何会话。
-        if (!isAllowed(context.session, config)) return '';
+        const allowed = isAllowed(context.session, config);
+        dbg(config, `text session=${context.session?.id} preset=${context.session?.header?.agentPreset} allowed=${allowed} msgs=${context.session?.deriveMessages?.()?.length}`);
+        if (!allowed) return '';
         const llm = getLlm(ctx);
         const state = stateOfSession(context.session, Date.now(), { llm, config });
         if (!state) return '';
-        return renderFeelings(state, Date.now());
+        const out = renderFeelings(state, Date.now());
+        dbg(config, `text out len=${out.length} worry=${state.feelings?.worry?.v?.toFixed?.(2)} hurt=${state.feelings?.hurt?.v?.toFixed?.(2)} anger=${state.feelings?.anger?.v?.toFixed?.(2)} head=${out.slice(0, 60).replace(/\n/g, ' ')}`);
+        return out;
       } catch { return ''; }
     },
   };

@@ -92,5 +92,21 @@ console.log('[5] DSH 模型评估：规则先兜底，模型 JSON 回来后校�
   await new Promise((r) => setTimeout(r, 20));
   ok('每条新主人消息各触发一次评估，不重复', calls === 2);
 }
+console.log('[6] DSH 注入的 system-reminder 不算主人消息、不触发模型');
+{
+  let section; let calls = 0;
+  const fakeLlm = { async *stream() { calls += 1; yield { type: 'text-delta', text: '{}' }; yield { type: 'finish', reason: { kind: 'stop' } }; } };
+  const ctx = { systemPrompt: { section: (s) => { section = s; } }, get: (k) => (k === 'llm' ? fakeLlm : null) };
+  apply(ctx, { allSessions: true });
+  const msgs = [{ role: 'user', content: [{ type: 'text', text: '<system-reminder>\n2026-12-29,星期二,,Web,中文\n</system-reminder>' }], source: { kind: 'latest-reminder' } }];
+  const session = { id: 'reminder-session', deriveMessages: () => msgs };
+  ok('提醒不注入', section.text({ session }) === '');
+  await new Promise((r) => setTimeout(r, 10));
+  ok('提醒不调用模型', calls === 0);
+  msgs.push({ role: 'user', content: [{ type: 'text', text: '我不想活了' }], source: { kind: 'user' } });
+  ok('真实主人消息仍正常挂心', section.text({ session }).includes('你心里还悬着'));
+  await new Promise((r) => setTimeout(r, 10));
+  ok('只为真实主人消息调用模型', calls === 1);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
