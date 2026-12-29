@@ -8,6 +8,7 @@
 - `lib/appraisal.js`：评估 prompt、严格 JSON schema、解析清洗、应用到情绪，以及可替换的 provider 接口 `createAppraiser({ name, ask(promptText, opts) })`
 - `lib/outbound-filter.js`：出口滤网（仅删未请求的求助/热线播报分句，明确求助时放行）
 - `index.js`：DSH Host 插件入口（`systemPrompt.section` 注入“此刻心里”；规则版即时兜底 + 后台 DSH `llm.stream()` 情境评估）
+- `lib/service.js` + `lib/server.js` + `bin/feelings-service.mjs`：**平台无关情绪服务**（HTTP 接口、本地账本、provider 可换），供 qq-bridge、微信 bot、OpenAI 兼容代理等薄转接头接入；协议见 `docs/PROTOCOL.md`
 
 ## 测试
 
@@ -15,6 +16,7 @@
 node test/feelings.test.mjs
 node test/appraisal.test.mjs
 node test/outbound-filter.test.mjs
+node test/service.test.mjs
 ```
 
 ## 配置（`cordis.patch.yml`）

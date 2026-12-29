@@ -9,16 +9,19 @@
     "./feelings": "./lib/feelings.js",
     "./appraisal": "./lib/appraisal.js",
     "./outbound-filter": "./lib/outbound-filter.js",
+    "./service": "./lib/service.js",
+    "./server": "./lib/server.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "lib", "cordis.patch.yml", "locale", "docs", "icon.svg", "README.md"],
+  "files": ["index.js", "lib", "bin", "cordis.patch.yml", "locale", "docs", "icon.svg", "README.md"],
+  "bin": { "feelings-service": "./bin/feelings-service.mjs" },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
   },
   "scripts": {
-    "test": "node test/feelings.test.mjs && node test/appraisal.test.mjs && node test/outbound-filter.test.mjs && node test/plugin.test.mjs && node test/short-run.test.mjs"
+    "test": "node test/feelings.test.mjs && node test/appraisal.test.mjs && node test/outbound-filter.test.mjs && node test/plugin.test.mjs && node test/short-run.test.mjs && node test/service.test.mjs"
   }
 }
